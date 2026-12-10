@@ -1,4 +1,4 @@
-/* Oberfläche des Fachabi-Rechners. Rechenlogik: calc.js (FOS), realschule.js (Realschule, andere Schule), Stundentafeln: presets.js */
+/* Oberfläche des Notenrechners. Rechenlogik: calc.js (FOS), realschule.js (Realschule, andere Schule), Stundentafeln: presets.js */
 /* global Calc, Presets, Realschule, Schulen, LAENDER */
 (function () {
   'use strict';
@@ -1303,8 +1303,7 @@
     return `
       <section class="card">
         <h3>Abschluss und Klasse</h3>
-        ${p ? `<p class="hinweis">${esc(p.land.name)}, ${esc(p.art.name)}.</p>
-        <button class="btn sekundaer breit" data-action="schulart-wechseln" data-confirm="Aktuelle Noten ins Archiv legen und neu wählen?">Bundesland oder Schulart wechseln</button>` : `<label class="feld inline">Abschluss
+        ${p ? `<p class="hinweis">${esc(p.land.name)}, ${esc(p.art.name)}.</p>` : state.land && state.land !== 'BY' ? '' : `<label class="feld inline">Abschluss
           <select data-bind="abschluss-wahl">${abschlussOptionen(state.abschluss)}</select>
         </label>`}
         <label class="feld inline">Klasse
@@ -1313,6 +1312,7 @@
         ${zeigeGruppe ? `<label class="feld">Wahlpflichtfächergruppe
           <select data-bind="gruppe">${gruppenOptionen(state.gruppe || '', !state.gruppe)}</select>
         </label>` : ''}
+        <button class="btn sekundaer breit" data-action="schulart-wechseln" data-confirm="Aktuelle Noten ins Archiv legen und neu wählen?">Bundesland oder Schulart wechseln</button>
         ${fehltKlasse ? `<button class="btn primaer breit" data-action="klasse-ergaenzen">${rs ? `Fächer der ${esc(state.klasse)}. Klasse ergänzen` : `Fächer in die ${esc(state.klasse)}. Klasse übernehmen`}</button>` : ''}
         <button class="btn sekundaer breit" data-action="faecher-neu-anlegen" data-confirm="Wirklich? Alle Fächer und Noten werden ersetzt.">${rs ? 'Fächer nach Vorlage neu anlegen' : 'Standardfächer neu anlegen'}</button>
         <p class="hinweis">${p ? 'Die Fächerliste ist ein Startpunkt und nicht geprüft. Passe sie an deine Schule an.' : `${rs ? 'Die Fächerlisten sind ein Startpunkt und nicht geprüft. Passe die Fächer an deine Schule an.' : 'Neu anlegen ergibt Deutsch, Englisch und Mathematik.'} Wechselst du den Abschluss, lege danach die Fächer neu an.`}</p>
@@ -1459,6 +1459,7 @@
           <select data-bind="richtung">${state.richtung ? '' : '<option value="" selected>bitte wählen</option>'}${Object.entries(Presets.RICHTUNGEN).map(([k, v]) => `<option value="${k}" ${k === state.richtung ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
         </label>
         <button class="btn sekundaer breit" data-action="faecher-neu-anlegen" data-confirm="Wirklich? Alle Fächer und Noten werden ersetzt.">Fächer nach Stundentafel neu anlegen</button>
+        <button class="btn sekundaer breit" data-action="schulart-wechseln" data-confirm="Aktuelle Noten ins Archiv legen und neu wählen?">Bundesland oder Schulart wechseln</button>
       </section>`;
 
     return `
@@ -1839,7 +1840,7 @@
     themeAnwenden();
     let html;
     const nm = notenModus();
-    let titel = nm || (!state.abschluss && !state.richtung) ? 'Notenrechner' : 'Fachabi-Rechner';
+    let titel = 'Notenrechner';
     let fachFarbe = null;
     if (ui.tab === 'faecher' && ui.fachId) {
       const f = fachById(ui.fachId);
@@ -1853,7 +1854,7 @@
     $('#titel').textContent = titel;
     $('#titel').style.borderLeftColor = fachFarbe || 'transparent';
     $('#titel').classList.toggle('mit-farbe', !!fachFarbe);
-    $('#nav-abschluss-text').textContent = nm ? zeugnisTab() : state.klasse === '13' ? 'Abitur' : 'Fachabi';
+    $('#nav-abschluss-text').textContent = nm || !eingerichtet() ? zeugnisTab() : state.klasse === '13' ? 'Abitur' : 'Fachabi';
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('aktiv', b.dataset.tab === ui.tab));
   }
 
@@ -2157,7 +2158,7 @@
     },
     'schulart-wechseln'(btn) {
       if (!bestaetigt(btn)) return;
-      const hatNoten = state.faecher.some((x) => (x.noten || []).length);
+      const hatNoten = state.faecher.length > 0;
       if (hatNoten && !archivAnlegen(`Klasse ${state.klasse} · ${altesSchuljahr()}`, state)) { toast('Kein Platz fürs Archiv. Mach zuerst eine Sicherung.'); return; }
       const theme = state.einstellungen.theme;
       state = neuerState();

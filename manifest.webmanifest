@@ -1,7 +1,7 @@
 {
-  "name": "Fachabi-Rechner",
-  "short_name": "Fachabitur",
-  "description": "Schnittrechner für das bayerische Fachabitur an der FOS",
+  "name": "Notenrechner",
+  "short_name": "Noten",
+  "description": "Notenrechner von der Grundschule bis zum Abitur, für alle 16 Bundesländer",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

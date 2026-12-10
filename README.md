@@ -1,15 +1,23 @@
-# Fachabi-Rechner (FOS Bayern) und Notenrechner
+# Notenrechner
 
-Web-App (PWA) für das bayerische Fachabitur an der Fachoberschule. Du trägst einzelne Noten ein. Die App berechnet daraus Halbjahresergebnisse, Gesamtergebnisse und den Fachabi-Schnitt nach FOBOSO (Fassung ab 01.08.2026, ohne Fachreferat).
+Web-App (PWA) für Schülerinnen, Schüler und Eltern: von der Grundschule bis zum Abitur, für alle 16 Bundesländer. Noten eintragen, Zeugnisschnitt sehen, Abschluss und Abitur berechnen.
 
-Beim Start wählst du den Abschluss: Realschulabschluss (Realschule Bayern, Klasse 5–10), Fachabitur, Abitur (FOS) oder „Andere Schule“ mit eigenem Notensystem. Realschule und andere Schule rechnen mit Noten 1–6 (andere Schule wahlweise Punkte 15–0).
+Beim Start wählst du Bundesland und Schulart. Was die App rechnet, hängt davon ab, welche Regeln für das Land geprüft sind:
+
+- Noten und Zeugnisschnitt: überall.
+- Abitur (Block I und II, Abiturnote): alle Länder. Sonderfälle wie besondere Lernleistung oder Belegpflichten prüft die App nicht.
+- Abschlussnote aus Vornote und Prüfung: nur wo eine feste Gewichtung hinterlegt ist.
+- Übertritt mit Notengrenze: Bayern. Sonst ein Erklärtext, soweit hinterlegt.
+- Bayern: Fachabitur und Abitur an der FOS sowie Realschule mit eigener, ausführlicher Rechnung (siehe unten).
+
+Alle Angaben ohne Gewähr. Verbindlich sind Gesetz und Schule.
 
 ## Starten
 
 Die App braucht einen kleinen Webserver, damit der Offline-Modus und die Installation funktionieren:
 
 ```bash
-python3 -m http.server 8765 --directory ~/Documents/NOtenApp
+python3 -m http.server 8765 --directory .
 ```
 
 Dann im Browser `http://localhost:8765` öffnen.
@@ -22,6 +30,9 @@ Dann im Browser `http://localhost:8765` öffnen.
 | `presets.js` | Fächer je Ausbildungsrichtung nach Anlage 1 FOBOSO |
 | `realschule.js` | Rechenlogik Realschule und Notensystem „andere Schule“, Fächer-Vorlagen Realschule |
 | `app.js` | Oberfläche |
+| `schulen.js` | Bundesland und Schulart: Auswahl und Karten |
+| `regeln.js` | Rechenlogik Abitur, Abschluss, Übertritt |
+| `laender.js` | Länderdaten, erzeugt von `tools/laender-bauen.py` |
 | `index.html`, `style.css` | Seite und Design (hell/dunkel) |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | PWA: Offline-Cache und Installation |
 | `test/tests.js` | Tests der Rechenlogik FOS |
@@ -34,9 +45,10 @@ Ohne Node, mit der JavaScript-Engine von macOS:
 ```bash
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc calc.js presets.js test/tests.js
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc realschule.js test/realschule-tests.js
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc regeln.js test/regeln-tests.js
 ```
 
-## Rechenregeln (Kurzfassung)
+## Rechenregeln FOS Bayern (Kurzfassung)
 
 - Halbjahresergebnis (§ 21): Jede Schulaufgabe zählt so viel wie der gewichtete Schnitt aller kleinen Leistungsnachweise. Zwischenergebnisse werden nicht gerundet, das Ergebnis auf ganze Punkte (§ 19 Abs. 6).
 - Prüfung (§ 35 Abs. 2): (2 × schriftlich + mündlich) / 3, unter 1 ergibt 0. Sie zählt dreifach. Schriftliche Prüfungen und die mündliche Prüfung in Englisch sind Pflicht.
