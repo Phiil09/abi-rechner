@@ -2904,7 +2904,16 @@ const LAENDER = [
       "belegt": "wortlaut"
      }
     ],
-    "abitur": true
+    "abitur": true,
+    "abiWerte": {
+     "blockI": {
+      "kurseMin": 36,
+      "kurseMax": 36,
+      "unter5MaxAnzahl": 8,
+      "unter5MaxLk": 8,
+      "unter5LkDoppelt": true
+     }
+    }
    },
    {
     "id": "fos",
@@ -3133,6 +3142,7 @@ const LAENDER = [
     "mindestPunkte": 200,
     "unter5MaxAnteil": 0.2,
     "nullErlaubt": false,
+    "unter5LkDoppelt": true,
     "doppeltHinweis": "höchstens zwei Prüfungsfächer auf erhöhtem Niveau, freiwillig"
    },
    "blockII": {

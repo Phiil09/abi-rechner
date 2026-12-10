@@ -164,7 +164,9 @@ const Schulen = (function () {
 
   /** Länderregeln für den Jahrgang: Grundregel, ggf. von einer Variante überschrieben. */
   function abiDaten(p, state) {
-    const basis = p.land.abitur;
+    // Manche Schularten haben eigene Zahlen (z. B. berufliches Gymnasium Sachsen)
+    const eigen = p.art.abiWerte || {};
+    const basis = { ...p.land.abitur, blockI: { ...p.land.abitur.blockI, ...eigen.blockI } };
     const jahr = abiJahr(p, state);
     const v = (basis.varianten || []).find((x) => (x.bis === null || jahr <= x.bis) && (x.ab === null || jahr >= x.ab));
     return v ? { ...basis, blockI: { ...basis.blockI, ...v.blockI }, blockII: { ...basis.blockII, ...v.blockII }, variante: v.name } : basis;
@@ -271,6 +273,7 @@ const Schulen = (function () {
       ${(p.land.abitur.varianten || []).length ? `<label class="feld inline">Abiturjahr
         <select data-bind="sch-abijahr">${jahre.map((j) => `<option value="${j}" ${j === jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
       </label>${daten.variante ? `<p class="hinweis">Es gilt: ${ctx.esc(daten.variante)}.</p>` : ''}` : ''}
+      ${p.art.id === 'berufliches-gymnasium' && !p.art.abiWerte ? '<p class="fehler">Diese Zahlen sind die des allgemeinen Gymnasiums. Für das berufliche Gymnasium in deinem Land sind sie nicht geprüft.</p>' : ''}
       <p class="hinweis">Deine Halbjahresnoten werden übernommen (farbig). Du kannst sie überschreiben; leeres Feld = wieder aus den Noten. Tippe auf Q1–Q4, um einen Kurs nicht einzubringen.</p>
       <p class="hinweis">Eingebracht: <b>${e.blockI.anzahl}</b> Kurse (mindestens ${regel.blockI.kurseMin}).${regel.blockI.lkDoppelt ? (doppelt ? ` Hake bei „×2“ an: ${ctx.esc(doppelt)}.` : ' Leistungskurse (LK) zählen doppelt.') : ''} Ergebnis = Punkte × 40 / Anzahl.</p>
       ${kurse}

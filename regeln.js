@@ -57,13 +57,14 @@ const Regeln = (function () {
         p += v * w;
         s += w;
         anzahl += 1;
-        if (v < 5) unter5 += 1;
+        // Sachsen-Anhalt, Sachsen (berufl. Gymnasium): ein doppelt gewerteter Kurs zählt auch hier doppelt
+        if (v < 5) unter5 += r.unter5LkDoppelt ? w : 1;
         if (v === 0) nullen += 1;
       }
     }
     const E = s ? Math.min(600, Math.floor((p * 40) / s + 0.5)) : null;
     // Manche Länder nennen eine feste Zahl statt eines Anteils
-    let unter5Max = istZahl(r.unter5MaxAnzahl) ? r.unter5MaxAnzahl : Math.floor(anzahl * r.unter5MaxAnteil + 1e-9);
+    let unter5Max = istZahl(r.unter5MaxAnzahl) ? r.unter5MaxAnzahl : Math.floor((r.unter5LkDoppelt ? s : anzahl) * r.unter5MaxAnteil + 1e-9);
     // [[bis Kursanzahl, erlaubt], …]
     const stufe = (r.unter5Staffel || []).find((s) => anzahl <= s[0]);
     if (stufe) unter5Max = stufe[1];

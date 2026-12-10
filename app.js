@@ -1449,7 +1449,7 @@
       </section>`;
   }
 
-  const VERSION = '17';
+  const VERSION = '18';
   function karteFehler() {
     const l = LAENDER.find((x) => x.code === state.land);
     const p = Schulen.profil(state);
@@ -1889,6 +1889,41 @@
     if (d.open) d.close();
   }
 
+  // ---------- Erinnerung ans Sichern ----------
+  // Eigener Speicherplatz, nicht Teil der Noten: { anzahl, datum der letzten Sicherung, spaeter }
+  const SICHERUNG_KEY = 'notenrechner-sicherung-v1';
+  const TAG_MS = 24 * 60 * 60 * 1000;
+  const notenAnzahl = () => state.faecher.reduce((summe, f) => summe + (f.noten || []).length, 0);
+
+  function sicherungStand() {
+    try { return JSON.parse(localStorage.getItem(SICHERUNG_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function sicherungSchreiben(d) {
+    try { localStorage.setItem(SICHERUNG_KEY, JSON.stringify(d)); } catch (e) { /* ignorieren */ }
+  }
+  const sicherungMerken = () => sicherungSchreiben({ anzahl: notenAnzahl(), datum: Date.now() });
+
+  /** Erste Erinnerung ab 5 Noten, danach nach 14 Tagen mit mindestens 3 neuen Noten. */
+  function karteSicherung() {
+    const d = sicherungStand();
+    const anzahl = notenAnzahl();
+    // Weniger Noten als gemerkt (neues Schuljahr, gelöscht): Zähler nachziehen
+    if (d.anzahl > anzahl) { d.anzahl = anzahl; sicherungSchreiben(d); }
+    if (d.spaeter && Date.now() < d.spaeter) return '';
+    const neu = anzahl - (d.anzahl || 0);
+    const faellig = d.datum ? neu >= 3 && Date.now() - d.datum >= 14 * TAG_MS : anzahl >= 5;
+    if (!faellig) return '';
+    const text = d.datum ? `Seit der letzten Sicherung sind ${neu} Noten dazugekommen.` : `Du hast ${anzahl} Noten eingetragen und noch keine Sicherung.`;
+    return `<section class="card sicherung">
+      <h3>Noten sichern</h3>
+      <p class="hinweis">${text} Deine Noten liegen nur auf diesem Gerät.</p>
+      <div class="btn-reihe">
+        <button class="btn primaer" data-action="export">Sicherung herunterladen</button>
+        <button class="btn sekundaer" data-action="sicherung-spaeter">Später</button>
+      </div>
+    </section>`;
+  }
+
   // ---------- Render ----------
   function render() {
     themeAnwenden();
@@ -1903,6 +1938,7 @@
     else if (ui.tab === 'statistik') { html = viewStatistik(); titel = 'Statistik'; }
     else if (ui.tab === 'einstellungen') { html = viewEinstellungen(); titel = 'Einstellungen'; }
     else html = viewFaecher();
+    if (ui.tab === 'faecher' && !ui.fachId && !archivAnsicht()) html = karteSicherung() + html;
     if (archivAnsicht()) html = archivBalken() + nurLesen(html);
     $('#main').innerHTML = landText(html);
     $('#titel').textContent = titel;
@@ -2324,6 +2360,12 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      sicherungMerken();
+      render();
+    },
+    'sicherung-spaeter'() {
+      sicherungSchreiben({ ...sicherungStand(), spaeter: Date.now() + 7 * TAG_MS });
+      render();
     },
     'alles-loeschen'(btn) {
       if (!bestaetigt(btn)) return;
@@ -2591,6 +2633,7 @@
           }
           if (neu && !archivSpeichern(liste)) voll = true;
         }
+        sicherungMerken(); // die geladene Datei ist eine Sicherung
         ui.fachId = null;
         render();
         if (voll) toast('Sicherung geladen. Das Archiv passt nicht mehr in den Speicher.');
