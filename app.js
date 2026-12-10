@@ -1,5 +1,5 @@
 /* Oberfläche des Fachabi-Rechners. Rechenlogik: calc.js (FOS), realschule.js (Realschule, andere Schule), Stundentafeln: presets.js */
-/* global Calc, Presets, Realschule */
+/* global Calc, Presets, Realschule, Schulen, LAENDER */
 (function () {
   'use strict';
 
@@ -94,6 +94,9 @@
       einstellungen: { zeigeNote: true, theme: 'auto', gewichte: { ...STANDARD_GEWICHTE }, notensystem: Realschule.standardSystem() },
       abschluss: null, // 'realschule' | 'fachabi' | 'abitur' | 'andere'; null = noch nicht gewählt
       gruppe: null, // Realschule: Wahlpflichtfächergruppe 'I' | 'II' | 'IIIa' | 'IIIb' | 'keine'
+      land: null, // Kürzel des Bundeslands, z. B. 'BY'
+      schulart: null, // Schulart aus laender.js (nur bei abschluss 'andere')
+      rechner: {}, // Eingaben für Abschluss, Abitur, Übertritt (schulen.js)
       ziel: 2.0,
       zielAbi: 2.0,
     };
@@ -122,6 +125,10 @@
     if (!d.klasse && d.aktivesHJ) res.klasse = String(d.aktivesHJ).split('_')[0];
     res.abschluss = ABSCHLUESSE.includes(d.abschluss) ? d.abschluss : String(res.klasse) === '13' ? 'abitur' : 'fachabi';
     res.gruppe = d.gruppe || null;
+    // Ältere Stände kannten nur Bayern (Realschule, FOS)
+    res.land = d.land || (res.abschluss === 'andere' ? null : 'BY');
+    res.schulart = d.schulart || null;
+    res.rechner = d.rechner || {};
     return res;
   }
 
@@ -271,11 +278,11 @@
       <section class="card willkommen">
         <img class="logo-gross" src="icon.svg" alt="" width="88" height="88">
         <h2>Willkommen</h2>
-        <p>Welchen Abschluss strebst du an?</p>
-        <div class="wahl-liste" role="radiogroup" aria-label="Abschluss">
-          ${WAHL.map(([k, t, sub]) => `
-            <label class="wahl-karte"><input type="radio" name="ob-abschluss" value="${k}"><span class="wahl-text"><b>${t}</b><small>${sub}</small></span></label>`).join('')}
-        </div>
+        <p>In welchem Bundesland gehst du zur Schule?</p>
+        <label class="feld">Bundesland
+          <select id="ob-land"><option value="">bitte wählen</option>${optionen(LAENDER.map((l) => [l.code, l.name]), '')}</select>
+        </label>
+        <div class="wahl-liste" role="radiogroup" aria-label="Schulart" id="ob-arten"></div>
         <div class="ob-teil" data-ob="realschule" hidden>
           <label class="feld">Klasse
             <select id="ob-rs-klasse">${optionen(klassenBereich(5, 10).map((k) => [k, `${k}. Klasse`]), '10')}</select>
@@ -293,6 +300,12 @@
             <select id="ob-klasse">${klassenOptionen('12')}</select>
           </label>
           <p class="hinweis">Die App legt deine Fächer nach der amtlichen Stundentafel (FOBOSO) an. Danach kannst du alles anpassen: Fächer umbenennen, hinzufügen, löschen, Farben ändern.</p>
+        </div>
+        <div class="ob-teil" data-ob="profil" hidden>
+          <label class="feld">Klasse
+            <select id="ob-profil-klasse"></select>
+          </label>
+          <p class="hinweis">Die App legt typische Fächer an. Passe sie an deine Schule an. Regeln, die noch nicht geprüft sind, zeigt die App als solche an.</p>
         </div>
         <div class="ob-teil" data-ob="andere" hidden>
           <label class="feld">Notensystem
@@ -312,10 +325,16 @@
   }
 
   /** Onboarding: Teile zur gewählten Auswahl einblenden (ohne neu zu zeichnen). */
-  function onboardingAnpassen() {
+  function onboardingAnpassen(neuesLand = false) {
+    if (neuesLand) {
+      const code = $('#ob-land').value;
+      $('#ob-arten').innerHTML = Schulen.wahlFuer(code).map(([k, t, sub]) => `
+        <label class="wahl-karte"><input type="radio" name="ob-abschluss" value="${esc(k)}"><span class="wahl-text"><b>${esc(t)}</b><small>${esc(sub)}</small></span></label>`).join('');
+    }
     const wahl = document.querySelector('input[name="ob-abschluss"]:checked');
     const a = wahl ? wahl.value : null;
-    const teil = a === 'fachabi' || a === 'abitur' ? 'fos' : a;
+    const profilArt = a && (a === 'grundschule' || a.startsWith('s:')) ? Schulen.art($('#ob-land').value, a.replace('s:', '')) : null;
+    const teil = a === 'fachabi' || a === 'abitur' ? 'fos' : profilArt ? 'profil' : a;
     document.querySelectorAll('[data-ob]').forEach((el) => { el.hidden = el.dataset.ob !== teil; });
     if (teil === 'fos') {
       const k = $('#ob-klasse');
@@ -323,6 +342,13 @@
       const alt = k.value;
       k.innerHTML = liste.map((x) => `<option value="${x}">${x}. Klasse</option>`).join('');
       k.value = liste.includes(alt) && a !== 'abitur' ? alt : a === 'abitur' ? '13' : '12';
+    }
+    if (profilArt) {
+      const k = $('#ob-profil-klasse');
+      const liste = Schulen.klassenVon(profilArt);
+      const alt = k.value;
+      k.innerHTML = liste.map((x) => `<option value="${x}">${x}. Klasse</option>`).join('');
+      k.value = liste.includes(alt) ? alt : liste[0];
     }
     const rk = $('#ob-rs-klasse');
     if (rk) $('#ob-gruppe-feld').hidden = Number(rk.value) <= 6;
@@ -999,6 +1025,10 @@
         </section>`;
     }
 
+    const ctx = { esc, fmt, inKlasse, jahresnote: (f) => Realschule.jahresnote(f, `${k}_J`, s).wert };
+    const p = Schulen.profil(state);
+    // Abitur und Abschluss rechnen mit Noten 1–6 als Vornote; in der Punktestufe keine Vornote vorbelegen
+    if (p && punkteSkala()) ctx.jahresnote = () => null;
     return `
       ${vorrHtml}
       <section class="card">
@@ -1006,7 +1036,8 @@
         <p class="hinweis">Links das Zwischenzeugnis (1. Halbjahr), rechts die Jahresnote aus allen Noten des Jahres. Die Zeugnisnote legt die Lehrkraft fest.</p>
         ${zeilen.length ? zeilen.map((x) => x.html).join('') : `<p class="leer klein">Für die ${esc(k)}. Klasse sind keine Fächer eingerichtet.</p>`}
       </section>
-      ${infoSchnittKarte(jahresnoten, 'Steht nicht im Zeugnis.')}`;
+      ${infoSchnittKarte(jahresnoten, 'Steht nicht im Zeugnis.')}
+      ${archivAnsicht() ? '' : Schulen.karten(ctx, state)}`;
   }
 
   function eingabeNote(bind, attrs, wert, label, placeholder = '') {
@@ -1266,14 +1297,16 @@
   function karteAbschlussNoten() {
     const rs = istRS();
     const fehltKlasse = state.faecher.length > 0 && !state.faecher.some(inKlasse);
-    const klassen = rs ? klassenBereich(5, 10) : klassenBereich(1, 13);
+    const p = Schulen.profil(state);
+    const klassen = rs ? klassenBereich(5, 10) : p ? Schulen.klassenVon(p.art) : klassenBereich(1, 13);
     const zeigeGruppe = rs && (klasseNr() >= 7 || (state.gruppe && state.gruppe !== 'keine'));
     return `
       <section class="card">
         <h3>Abschluss und Klasse</h3>
-        <label class="feld inline">Abschluss
+        ${p ? `<p class="hinweis">${esc(p.land.name)}, ${esc(p.art.name)}.</p>
+        <button class="btn sekundaer breit" data-action="schulart-wechseln" data-confirm="Aktuelle Noten ins Archiv legen und neu wählen?">Bundesland oder Schulart wechseln</button>` : `<label class="feld inline">Abschluss
           <select data-bind="abschluss-wahl">${abschlussOptionen(state.abschluss)}</select>
-        </label>
+        </label>`}
         <label class="feld inline">Klasse
           <select data-bind="klasse">${optionen(klassen.map((k) => [k, `${k}. Klasse`]), state.klasse)}</select>
         </label>
@@ -1282,7 +1315,7 @@
         </label>` : ''}
         ${fehltKlasse ? `<button class="btn primaer breit" data-action="klasse-ergaenzen">${rs ? `Fächer der ${esc(state.klasse)}. Klasse ergänzen` : `Fächer in die ${esc(state.klasse)}. Klasse übernehmen`}</button>` : ''}
         <button class="btn sekundaer breit" data-action="faecher-neu-anlegen" data-confirm="Wirklich? Alle Fächer und Noten werden ersetzt.">${rs ? 'Fächer nach Vorlage neu anlegen' : 'Standardfächer neu anlegen'}</button>
-        <p class="hinweis">${rs ? 'Die Fächerlisten sind ein Startpunkt und nicht geprüft. Passe die Fächer an deine Schule an.' : 'Neu anlegen ergibt Deutsch, Englisch und Mathematik.'} Wechselst du den Abschluss, lege danach die Fächer neu an.</p>
+        <p class="hinweis">${p ? 'Die Fächerliste ist ein Startpunkt und nicht geprüft. Passe sie an deine Schule an.' : `${rs ? 'Die Fächerlisten sind ein Startpunkt und nicht geprüft. Passe die Fächer an deine Schule an.' : 'Neu anlegen ergibt Deutsch, Englisch und Mathematik.'} Wechselst du den Abschluss, lege danach die Fächer neu an.`}</p>
       </section>`;
   }
 
@@ -1332,7 +1365,7 @@
           <li><b>Tendenzen</b>: 2− = 2,25 (oder 2,33), 2+ = 1,75 (oder 1,67).</li>
           <li><b>Rundung</b>: erst auf zwei Nachkommastellen, dann nach deiner Einstellung auf eine ganze Note.</li>
           <li><b>Zwischenzeugnis</b>: Noten des 1. Halbjahrs. <b>Jahreszeugnis</b>: alle Noten des Jahres.</li>
-          <li>Keine Abschluss- oder Vorrückungsrechnung.</li>
+          <li>${Schulen.profil(state) ? 'Abschluss-, Abitur- und Übertrittsrechnung stehen im Reiter „Zeugnis“, soweit die Regeln deines Landes geprüft sind.' : 'Keine Abschluss- oder Vorrückungsrechnung.'}</li>
         </ul>
         <p class="hinweis">Ohne Gewähr. Verbindlich sind die Festsetzungen deiner Schule.</p>
       </section>`;
@@ -1716,7 +1749,7 @@
   }
 
   // Neues Schuljahr: wählbare Klassen wie in „Abschluss und Klasse“
-  const schuljahrKlassen = () => (istRS() ? klassenBereich(5, 10) : notenModus() ? klassenBereich(1, 13) : ['11', '12', '13']);
+  const schuljahrKlassen = () => (istRS() ? klassenBereich(5, 10) : Schulen.profil(state) ? Schulen.klassenVon(Schulen.profil(state).art) : notenModus() ? klassenBereich(1, 13) : ['11', '12', '13']);
   // Realschule ab Klasse 7: Wahlpflichtfächergruppe nötig, falls noch keine gewählt ist
   const brauchtGruppe = () => istRS() && (!state.gruppe || state.gruppe === 'keine');
 
@@ -1900,15 +1933,32 @@
     onboarding() {
       const wahl = document.querySelector('input[name="ob-abschluss"]:checked');
       const fehler = (text) => { const p = $('#ob-fehler'); p.textContent = text; p.hidden = false; };
-      if (!wahl) { fehler('Bitte wähle deinen Abschluss.'); return; }
+      const code = $('#ob-land').value;
+      if (!code) { fehler('Bitte wähle dein Bundesland.'); return; }
+      if (!wahl) { fehler('Bitte wähle deine Schulart.'); return; }
       const abschluss = wahl.value;
       const ns = state.einstellungen.notensystem;
-      if (abschluss === 'realschule') {
+      if (abschluss === 'grundschule' || abschluss.startsWith('s:')) {
+        const klasse = $('#ob-profil-klasse').value;
+        const a = Schulen.art(code, abschluss.replace('s:', ''));
+        aendern(() => {
+          state.abschluss = 'andere';
+          state.land = code;
+          state.schulart = a.id;
+          state.klasse = klasse;
+          state.rechner = {};
+          state.faecher = Schulen.faecher(a.id, klasse);
+          state.aktivesHJ = aktuellesHJ(klasse);
+          state.einstellungen.notensystem = Schulen.notensystem(a, klasse, ns);
+        });
+      } else if (abschluss === 'realschule') {
         const klasse = $('#ob-rs-klasse').value;
         const gruppe = Number(klasse) <= 6 ? 'keine' : $('#ob-gruppe').value;
         if (!gruppe) { fehler('Bitte wähle deine Wahlpflichtfächergruppe.'); return; }
         aendern(() => {
           state.abschluss = 'realschule';
+          state.land = code;
+          state.schulart = null;
           state.klasse = klasse;
           state.gruppe = gruppe;
           state.faecher = Realschule.faecherFuer(gruppe, klasse);
@@ -1920,6 +1970,8 @@
         const skala = $('#ob-skala').value;
         aendern(() => {
           state.abschluss = 'andere';
+          state.land = code;
+          state.schulart = null;
           state.klasse = klasse;
           state.faecher = $('#ob-faecher').value === 'leer' ? [] : Realschule.standardFaecher(klasse);
           state.aktivesHJ = aktuellesHJ(klasse);
@@ -1931,6 +1983,8 @@
         const klasse = $('#ob-klasse').value;
         aendern(() => {
           state.abschluss = abschluss;
+          state.land = code;
+          state.schulart = null;
           state.richtung = r;
           state.klasse = klasse;
           state.faecher = Presets.faecherFuer(r, abschluss === 'abitur' ? 13 : Number(klasse));
@@ -2101,11 +2155,24 @@
       aendern(() => { r = Calc.streichTippen(state, art, id, hj); });
       if (r && r.meldung) toast(r.meldung);
     },
+    'schulart-wechseln'(btn) {
+      if (!bestaetigt(btn)) return;
+      const hatNoten = state.faecher.some((x) => (x.noten || []).length);
+      if (hatNoten && !archivAnlegen(`Klasse ${state.klasse} · ${altesSchuljahr()}`, state)) { toast('Kein Platz fürs Archiv. Mach zuerst eine Sicherung.'); return; }
+      const theme = state.einstellungen.theme;
+      state = neuerState();
+      state.einstellungen.theme = theme;
+      uiZuruecksetzen('faecher');
+      speichern();
+      render();
+    },
+    'abi-fach-neu'() { aendern(() => { Schulen.abiFachNeu(state); }); },
     'faecher-neu-anlegen'(btn) {
       if (!bestaetigt(btn)) return;
       if (!notenModus() && !state.richtung) { toast('Wähle zuerst die Ausbildungsrichtung.'); return; }
       aendern(() => {
         if (istRS()) state.faecher = Realschule.faecherFuer(state.gruppe, state.klasse);
+        else if (Schulen.profil(state)) state.faecher = Schulen.faecher(state.schulart, state.klasse);
         else if (notenModus()) state.faecher = Realschule.standardFaecher(state.klasse);
         else state.faecher = Presets.faecherFuer(state.richtung, state.abschluss === 'abitur' ? 13 : Number(state.klasse));
         state.gestrichen = { fachabi: {}, abitur: {} };
@@ -2242,6 +2309,7 @@
   document.addEventListener('change', (ev) => {
     const el = ev.target;
 
+    if (el.id === 'ob-land') { onboardingAnpassen(true); return; }
     if (el.name === 'ob-abschluss' || el.id === 'ob-rs-klasse') { onboardingAnpassen(); return; }
     if (el.id === 'n-art') {
       if (!$('#dialog form').dataset.note) {
@@ -2300,6 +2368,12 @@
     if (archivAnsicht() && bind !== 'zielhj') { toast(NUR_LESEN); render(); return; }
     const f = el.dataset.id ? fachById(el.dataset.id) : null;
     switch (bind) {
+      case 'sch-uebertritt':
+      case 'sch-abschluss':
+      case 'sch-abi':
+      case 'sch-pruef':
+        aendern(() => { Schulen.eingabe(state, bind, el); });
+        break;
       case 'zielhj':
         ui.zielHJ[el.dataset.id] = Number(el.value);
         render();
@@ -2400,7 +2474,20 @@
         aendern(() => { state.zielAbi = Number(el.value); });
         break;
       case 'klasse':
-        aendern(() => { state.klasse = el.value; state.aktivesHJ = aktuellesHJ(el.value); });
+        aendern(() => {
+          const p = Schulen.profil(state);
+          // Wechsel in oder aus der Punktestufe: Noten umrechnen
+          if (p) {
+            const nach = Schulen.punkteStufe(p.art, el.value) ? 'punkte' : 'noten';
+            const ns = Realschule.systemNormalisieren(state.einstellungen.notensystem);
+            if (ns.skala !== nach) {
+              state.faecher = Realschule.skalaUmrechnen(state.faecher, nach);
+              state.einstellungen.notensystem = Realschule.systemNormalisieren({ ...ns, skala: nach, rundung: undefined });
+            }
+          }
+          state.klasse = el.value;
+          state.aktivesHJ = aktuellesHJ(el.value);
+        });
         ui.abschluss = null;
         break;
       case 'richtung':
