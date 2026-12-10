@@ -52,4 +52,10 @@ gleich(nw.rechner.abiFaecher[0].aus[0], true, 'abwählen');
 nw.rechner.abiFaecher[1].hj[0] = 3;
 gleich(Schulen.karten(ctx, nw).includes('value="3"'), true, 'eigene Eingabe');
 
+// Eigene Zahlen einer Schulart
+const bg = { ...stand('SN', 13), schulart: 'berufliches-gymnasium' };
+const sn = stand('SN', 12);
+gleich(Regeln.abiRegel(Schulen.abiDaten(Schulen.profil(bg), bg)).blockI.kurseMin, 36, 'SN berufliches Gymnasium: 36');
+gleich(Regeln.abiRegel(Schulen.abiDaten(Schulen.profil(sn), sn)).blockI.kurseMin, 40, 'SN Gymnasium bleibt 40');
+
 print(`${ok} bestanden, ${fehler} Fehler`);

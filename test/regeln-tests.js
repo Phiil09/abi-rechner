@@ -66,6 +66,11 @@ const bw = nur(null, { minFaecher: 3, lkNoetig: false, minSchriftlich: 2 });
 gleich(Regeln.blockII([pr(10, null), pr(null, 10), pr(null, 10), pr(2, null), pr(2, null)], bw).probleme.some((x) => x.includes('schriftliche')), true, 'BW zwei schriftliche');
 gleich(Regeln.blockII([pr(10, null), pr(10, null), pr(null, 10), pr(2, null), pr(2, null)], bw).probleme.length, 0, 'BW erfüllt');
 
+// Doppelt gewertete Kurse unter 5 zählen doppelt (ST, SN berufliches Gymnasium)
+gleich(Regeln.blockI([lk('M', 4), gk('E', 10)], nur({ unter5LkDoppelt: true })).unter5, 8, 'LK unter 5 zählt doppelt');
+gleich(Regeln.blockI([lk('M', 4), gk('E', 10)], null).unter5, 4, 'sonst einfach');
+gleich(Regeln.blockI([lk('M', 10), lk('D', 10)], nur({ unter5LkDoppelt: true })).unter5Max, 3, 'Anteil von der gewichteten Zahl');
+
 // Abschluss
 gleich(Regeln.abschlussFach(2, 3, 1, 1, 'kaufmaennisch'), { schnitt: 2.5, note: 3 }, 'halbe Note');
 gleich(Regeln.abschlussFach(2, 3, 2, 1, 'kaufmaennisch'), { schnitt: 2.33, note: 2 }, '2:1');
