@@ -154,21 +154,103 @@ const Schulen = (function () {
 
   const abiAktiv = (p, state) => p.art.abitur && Number(state.klasse) >= (p.art.punkteAbKlasse || 11);
 
+  // ---------- Abitur: Jahrgang, Regelsatz und Übernahme der Halbjahresnoten ----------
+  /** Jahr des Abiturs nach Klasse und Datum (Schuljahr ab August). */
+  function abiJahrVorschlag(p, state, heute = new Date()) {
+    const ende = heute.getFullYear() + (heute.getMonth() >= 7 ? 1 : 0);
+    return ende + Math.max(0, p.art.klassen[1] - Number(state.klasse));
+  }
+  const abiJahr = (p, state) => rechner(state).abiJahr || abiJahrVorschlag(p, state);
+
+  /** Länderregeln für den Jahrgang: Grundregel, ggf. von einer Variante überschrieben. */
+  function abiDaten(p, state) {
+    const basis = p.land.abitur;
+    const jahr = abiJahr(p, state);
+    const v = (basis.varianten || []).find((x) => (x.bis === null || jahr <= x.bis) && (x.ab === null || jahr >= x.ab));
+    return v ? { ...basis, blockI: { ...basis.blockI, ...v.blockI }, blockII: { ...basis.blockII, ...v.blockII }, variante: v.name } : basis;
+  }
+
+  /** Halbjahre Q1–Q4: die letzten beiden Klassen der Schulart. */
+  const qHalbjahre = (p) => { const n = p.art.klassen[1]; return [`${n - 1}_1`, `${n - 1}_2`, `${n}_1`, `${n}_2`]; };
+
+  /** Punkte eines Fachs im Halbjahr aus den eingetragenen Noten, sonst null. */
+  function ausNoten(p, state, zeile, h) {
+    const f = state.faecher.find((x) => x.id === zeile.fachId);
+    const system = state.einstellungen.notensystem;
+    if (!f || !system || system.skala !== 'punkte') return null;
+    const w = Realschule.jahresnote(f, qHalbjahre(p)[h], system).wert;
+    return typeof w === 'number' && w >= 0 && w <= 15 ? w : null;
+  }
+
+  /** Zeilen der Karte mit den Fächern abgleichen. */
+  function abiZeilen(p, state) {
+    const r = rechner(state);
+    const klassen = [p.art.klassen[1] - 1, p.art.klassen[1]];
+    for (const f of state.faecher) {
+      if (!klassen.some((k) => f.jahrgaenge && f.jahrgaenge[k])) continue;
+      const z = r.abiFaecher.find((x) => x.fachId === f.id) || r.abiFaecher.find((x) => !x.fachId && x.name === f.name);
+      if (z) { z.fachId = f.id; z.name = f.name; } else r.abiFaecher.push({ fachId: f.id, name: f.name, lk: false, hj: [null, null, null, null] });
+    }
+    return r.abiFaecher;
+  }
+
+  /** Wert jeder Zelle: eigene Eingabe, sonst aus den Noten. */
+  const zellen = (p, state, z) => [0, 1, 2, 3].map((h) => {
+    const eigen = z.hj[h] ?? null;
+    return { wert: eigen ?? ausNoten(p, state, z, h), auto: eigen === null, aus: !!(z.aus && z.aus[h]) };
+  });
+  const fuerRechnung = (p, state) => abiZeilen(p, state).map((z) => ({ name: z.name, lk: z.lk, hj: zellen(p, state, z).map((c) => (c.aus ? null : c.wert)) }));
+
+  /** Kurs ein- oder ausschließen. */
+  function abiAus(state, i, h) {
+    const z = rechner(state).abiFaecher[i];
+    if (!z) return;
+    z.aus = z.aus || [false, false, false, false];
+    z.aus[h] = !z.aus[h];
+  }
+
+  /** So viele Kurse behalten, wie höchstens zählen: Leistungskurse zuerst, dann die meisten Punkte. */
+  function abiBeste(state) {
+    const p = profil(state);
+    if (!p) return;
+    const regel = Regeln.abiRegel(abiDaten(p, state));
+    const max = regel.blockI.kurseMax || 40;
+    const alle = [];
+    abiZeilen(p, state).forEach((z) => {
+      z.aus = [false, false, false, false];
+      zellen(p, state, z).forEach((c, h) => {
+        if (c.wert === null) return;
+        if (c.wert === 0) z.aus[h] = true;
+        else alle.push({ z, h, wert: c.wert, lk: regel.blockI.lkDoppelt && z.lk });
+      });
+    });
+    alle.sort((a, b) => (b.lk - a.lk) || (b.wert - a.wert));
+    alle.slice(max).forEach((x) => { x.z.aus[x.h] = true; });
+  }
+
   function abiturKarte(ctx, p, state) {
     if (!abiAktiv(p, state)) return '';
     const r = rechner(state);
-    const regel = Regeln.abiRegel(p.land.abitur);
-    if (!r.abiFaecher.length) r.abiFaecher = state.faecher.filter(ctx.inKlasse).map((f) => ({ name: f.name, lk: false, hj: [null, null, null, null] }));
+    const daten = abiDaten(p, state);
+    const regel = Regeln.abiRegel(daten);
+    const zeilen = abiZeilen(p, state);
     while (r.abiPruef.length < regel.blockII.pruefungen) r.abiPruef.push({ name: '', lk: false, schriftlich: null, muendlich: null });
-    const e = Regeln.abitur(r.abiFaecher, r.abiPruef, p.land.abitur);
+    const e = Regeln.abitur(fuerRechnung(p, state), r.abiPruef, daten);
+    const jahr = abiJahr(p, state);
+    const vorschlag = abiJahrVorschlag(p, state);
+    const jahre = [...new Set([vorschlag, vorschlag + 1, vorschlag + 2, vorschlag + 3, jahr])].sort();
+    const zuViele = e.blockI.anzahl > (regel.blockI.kurseMax || 40);
     const unsicher = !['wortlaut', 'amtlich'].includes(p.land.abitur.belegt)
       || p.land.abitur.blockI.mindestPunkte === undefined || p.land.abitur.blockII.faktor === undefined || p.land.abitur.blockI.kurseMin === undefined;
     const feld = (bind, i, teil, wert, label) => `<label class="mini">${label}<input type="number" min="0" max="15" inputmode="numeric" data-bind="${bind}" data-i="${i}" data-teil="${teil}" value="${ctx.esc(wert ?? '')}"></label>`;
     const doppelt = p.land.abitur.blockI.doppeltHinweis;
-    const kurse = r.abiFaecher.map((f, i) => `<div class="rechen-zeile">
+    const kurse = zeilen.map((f, i) => `<div class="rechen-zeile abi-zeile">
       <input class="abi-name" type="text" aria-label="Fach" data-bind="sch-abi" data-i="${i}" data-teil="name" value="${ctx.esc(f.name)}">
       ${regel.blockI.lkDoppelt ? `<label class="mini haken">${doppelt ? '×2' : 'LK'}<input type="checkbox" data-bind="sch-abi" data-i="${i}" data-teil="lk" ${f.lk ? 'checked' : ''}></label>` : ''}
-      ${[0, 1, 2, 3].map((h) => feld('sch-abi', i, h, f.hj[h], `Q${h + 1}`)).join('')}
+      <div class="q-reihe">${zellen(p, state, f).map((c, h) => `<span class="mini q-zelle${c.aus ? ' aus' : ''}${c.auto && c.wert !== null ? ' auto' : ''}">
+        <button type="button" class="q-knopf" data-action="abi-aus" data-i="${i}" data-h="${h}" aria-pressed="${c.aus}" title="${c.aus ? 'Kurs wieder einbringen' : 'Kurs nicht einbringen'}">Q${h + 1}</button>
+        <input type="number" min="0" max="15" inputmode="numeric" aria-label="${ctx.esc(f.name)} Q${h + 1}" data-bind="sch-abi" data-i="${i}" data-teil="${h}" value="${ctx.esc(c.wert ?? '')}">
+      </span>`).join('')}</div>
     </div>`).join('');
     const pruef = r.abiPruef.slice(0, regel.blockII.pruefungen).map((x, i) => `<div class="rechen-zeile">
       <input class="abi-name" type="text" aria-label="Prüfungsfach" placeholder="Prüfung ${i + 1}" data-bind="sch-pruef" data-i="${i}" data-teil="name" value="${ctx.esc(x.name)}">
@@ -186,8 +268,14 @@ const Schulen = (function () {
     <section class="card">
       <h3>Block I: Halbjahre ${marke(p.land.abitur.belegt)}</h3>
       ${unsicher ? `<p class="fehler">Für ${ctx.esc(p.land.name)} sind die Abiturwerte nicht vollständig am Gesetzestext geprüft. Fehlende Werte ersetzt die App durch die allgemeinen KMK-Werte. Das Ergebnis ist nur eine grobe Orientierung.</p>` : ''}
-      <p class="hinweis">Nur die Kurse eintragen, die eingebracht werden (mindestens ${regel.blockI.kurseMin}).${regel.blockI.lkDoppelt ? (doppelt ? ` Hake bei „×2“ an: ${ctx.esc(doppelt)}.` : ' Leistungskurse (LK) zählen doppelt.') : ''} Ergebnis = Punkte × 40 / Anzahl.</p>
+      ${(p.land.abitur.varianten || []).length ? `<label class="feld inline">Abiturjahr
+        <select data-bind="sch-abijahr">${jahre.map((j) => `<option value="${j}" ${j === jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
+      </label>${daten.variante ? `<p class="hinweis">Es gilt: ${ctx.esc(daten.variante)}.</p>` : ''}` : ''}
+      <p class="hinweis">Deine Halbjahresnoten werden übernommen (farbig). Du kannst sie überschreiben; leeres Feld = wieder aus den Noten. Tippe auf Q1–Q4, um einen Kurs nicht einzubringen.</p>
+      <p class="hinweis">Eingebracht: <b>${e.blockI.anzahl}</b> Kurse (mindestens ${regel.blockI.kurseMin}).${regel.blockI.lkDoppelt ? (doppelt ? ` Hake bei „×2“ an: ${ctx.esc(doppelt)}.` : ' Leistungskurse (LK) zählen doppelt.') : ''} Ergebnis = Punkte × 40 / Anzahl.</p>
       ${kurse}
+      ${zuViele ? `<button class="btn primaer breit" data-action="abi-beste">Die besten ${regel.blockI.kurseMax || 40} Kurse auswählen</button>
+      <p class="hinweis">Das ist nur ein Vorschlag nach Punkten. Welche Kurse Pflicht sind, prüfst du selbst.</p>` : ''}
       <button class="btn sekundaer breit" data-action="abi-fach-neu">+ Zeile</button>
     </section>
     <section class="card">
@@ -231,6 +319,7 @@ const Schulen = (function () {
   function eingabe(state, bind, el) {
     const r = rechner(state);
     const d = el.dataset;
+    if (bind === 'sch-abijahr') { r.abiJahr = Number(el.value) || null; return true; }
     if (bind === 'sch-uebertritt') { r.uebertritt[d.name] = note(el.value, 1, 6); return true; }
     if (bind === 'sch-abschluss') {
       const x = r.abschluss[d.key] || (r.abschluss[d.key] = {});
@@ -252,7 +341,7 @@ const Schulen = (function () {
 
   function abiFachNeu(state) { rechner(state).abiFaecher.push({ name: '', lk: false, hj: [null, null, null, null] }); }
 
-  return { land, art, arten, profil, wahlFuer, klassenVon, punkteStufe, notensystem, faecher, faecherNamen, karten, eingabe, abiFachNeu, abiAktiv };
+  return { abiAus, abiBeste, abiDaten, abiJahrVorschlag, land, art, arten, profil, wahlFuer, klassenVon, punkteStufe, notensystem, faecher, faecherNamen, karten, eingabe, abiFachNeu, abiAktiv };
 })();
 
 if (typeof module !== 'undefined') module.exports = Schulen;

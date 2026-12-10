@@ -207,6 +207,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 40,
     "kurseMax": 40,
@@ -504,6 +505,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 40,
     "kurseMax": 40,
@@ -781,6 +783,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 32,
     "kurseMax": 32,
@@ -993,6 +996,18 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [
+    {
+     "name": "Abitur 2027 (38 Kurse)",
+     "ab": null,
+     "bis": 2027,
+     "blockI": {
+      "kurseMin": 38,
+      "kurseMax": 38
+     },
+     "blockII": {}
+    }
+   ],
    "blockI": {
     "kurseMin": 36,
     "kurseMax": 36,
@@ -1011,7 +1026,7 @@ const LAENDER = [
     "lkNoetig": false,
     "jedesMin": 1
    },
-   "text": "ACHTUNG Abitur 2027 (Qualifikationsphase seit 2025/26, GOSTV § 37): 38 Kurse (30 GK), E I = P/46 x 40. Die App rechnet mit der Fassung 2025 (Abitur ab 2028): 8 LK-Halbjahre doppelt + 28 GK = 36 Kurse, E I = P/44 x 40, mind. 200. Unter 5 Punkten höchstens 3 LK und 4 GK, keine 0. 4 Prüfungen je fünffach (mit Besonderer Lernleistung 5 je vierfach), mind. 3 Prüfungen mit 5 Punkten, mind. 100, jedes Fach mind. 1; Zusatzprüfung 2:1.",
+   "text": "Ab Abitur 2028: 8 LK-Halbjahre doppelt und 28 GK (36 Kurse). Abitur 2027: 30 GK (38 Kurse). Unter 5 Punkten höchstens 3 LK und 4 GK, keine 0, mindestens 200. 4 Prüfungen je fünffach, in mindestens 3 mindestens 5 Punkte, zusammen mindestens 100. Mit Besonderer Lernleistung gilt vierfach bei 5 Prüfungen, das rechnet die App nicht.",
    "belegt": "wortlaut"
   },
   "quellen": [
@@ -1158,6 +1173,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 32,
     "kurseMax": 32,
@@ -1303,6 +1319,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 32,
     "kurseMax": 40,
@@ -1581,6 +1598,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 32,
     "kurseMax": 32,
@@ -1745,6 +1763,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 36,
     "kurseMax": 36,
@@ -2088,6 +2107,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 32,
     "kurseMax": 36,
@@ -2374,6 +2394,28 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [
+    {
+     "name": "Neue APO-GOSt (36 Kurse, 5 Prüfungen)",
+     "ab": 2030,
+     "bis": null,
+     "blockI": {
+      "kurseMin": 36,
+      "kurseMax": 36,
+      "lkDoppelt": true,
+      "mindestPunkte": 200,
+      "unter5MaxAnzahl": 7,
+      "nullErlaubt": false,
+      "unter5Staffel": []
+     },
+     "blockII": {
+      "pruefungen": 5,
+      "faktor": 4,
+      "mindestPunkte": 100,
+      "minFaecher": 3
+     }
+    }
+   ],
    "blockI": {
     "kurseMin": 35,
     "kurseMax": 40,
@@ -2569,6 +2611,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 36,
     "kurseMax": 36,
@@ -2689,6 +2732,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 40,
     "kurseMax": 40,
@@ -2896,6 +2940,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 40,
     "kurseMax": 40,
@@ -3080,6 +3125,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 36,
     "kurseMax": 40,
@@ -3243,6 +3289,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 36,
     "kurseMax": 36,
@@ -3403,6 +3450,7 @@ const LAENDER = [
    }
   ],
   "abitur": {
+   "varianten": [],
    "blockI": {
     "kurseMin": 36,
     "kurseMax": 36,

@@ -46,6 +46,7 @@ Ohne Node, mit der JavaScript-Engine von macOS:
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc calc.js presets.js test/tests.js
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc realschule.js test/realschule-tests.js
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc regeln.js test/regeln-tests.js
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc realschule.js regeln.js laender.js schulen.js test/schulen-tests.js
 ```
 
 ## Rechenregeln FOS Bayern (Kurzfassung)
@@ -80,5 +81,8 @@ Rechtsgrundlage RSO (Fassung ab 01.08.2026), nur aus Zusammenfassungen gelesen. 
 - Fächer frei hinzufügen, umbenennen, umsortieren, Farbe wählen, als Wahlpflichtfach markieren
 - Gewichtung für jede Note einzeln einstellbar (auch Schulaufgaben), Standardgewichte je Notenart
 - Farbverlauf von Rot (0 Punkte) über Orange (um 7 Punkte) bis Grün (15 Punkte)
+- Stil wählbar unter Einstellungen → Anzeige (8 Stile), dazu hell, dunkel oder wie das System
+- Abitur: Halbjahresnoten werden übernommen, Kurse einzeln abwählbar, Abiturjahr wählbar, wo sich die Regeln ändern
+- Hinweis „Neu laden“ bei neuer Version, „Fehler melden“ in den Einstellungen
 - Statistik: Anzahl Noten, Einser, Zweier usw., Verteilung nach Punkten, Fächer nach Schnitt
 - Sicherung als JSON-Datei herunterladen und wieder laden

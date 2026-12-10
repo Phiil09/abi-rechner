@@ -91,7 +91,7 @@
       streichModus: { fachabi: 'aus', abitur: 'aus' }, // 'aus' (Standard, nichts gestrichen) | 'ein'
       gestrichen: { fachabi: {}, abitur: {} }, // eigene Auswahl: { fachId: hj }
       behalten: { fachabi: {}, abitur: {} }, // zurückgeholte Fächer: { fachId: true }
-      einstellungen: { zeigeNote: true, theme: 'auto', gewichte: { ...STANDARD_GEWICHTE }, notensystem: Realschule.standardSystem() },
+      einstellungen: { zeigeNote: true, theme: 'auto', stil: 'standard', gewichte: { ...STANDARD_GEWICHTE }, notensystem: Realschule.standardSystem() },
       abschluss: null, // 'realschule' | 'fachabi' | 'abitur' | 'andere'; null = noch nicht gewählt
       gruppe: null, // Realschule: Wahlpflichtfächergruppe 'I' | 'II' | 'IIIa' | 'IIIb' | 'keine'
       land: null, // Kürzel des Bundeslands, z. B. 'BY'
@@ -246,11 +246,30 @@
     toast.timer = setTimeout(() => t.classList.remove('sichtbar'), Math.max(2600, text.length * 55));
   }
 
+  // [Kennung, Name, Farbe 1, Farbe 2, Eckenradius der Vorschau]; Farben und Formen stehen in style.css
+  const STILE = [
+    ['standard', 'Klassisch', '#2563eb', '#6366f1', '10px'],
+    ['ozean', 'Ozean', '#0e7490', '#2563eb', '12px'],
+    ['wald', 'Wald', '#15803d', '#0f766e', '9px'],
+    ['beere', 'Beere', '#a21caf', '#6d28d9', '13px'],
+    ['sonne', 'Sonne', '#ea580c', '#be185d', '12px'],
+    ['bonbon', 'Bonbon', '#db2777', '#7c3aed', '50%'],
+    ['schlicht', 'Schlicht', '#111827', '#6b7280', '3px'],
+    ['buch', 'Buch', '#7c4a21', '#c2956b', '6px'],
+  ];
+  const stilVon = (e) => (STILE.some(([k]) => k === e.stil) ? e.stil : 'standard');
+
   function themeAnwenden() {
     const t = (archivVorher || state).einstellungen.theme; // im Archiv das Design des aktuellen Stands
     if (t === 'hell') document.documentElement.dataset.theme = 'light';
     else if (t === 'dunkel') document.documentElement.dataset.theme = 'dark';
     else delete document.documentElement.dataset.theme;
+    const stil = stilVon((archivVorher || state).einstellungen);
+    if (stil === 'standard') delete document.documentElement.dataset.stil;
+    else document.documentElement.dataset.stil = stil;
+    // Farbe der Browserleiste mitziehen
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', STILE.find(([k]) => k === stil)[2]);
   }
 
   function aktuellesHJ(klasse) {
@@ -1430,6 +1449,21 @@
       </section>`;
   }
 
+  const VERSION = '17';
+  function karteFehler() {
+    const l = LAENDER.find((x) => x.code === state.land);
+    const p = Schulen.profil(state);
+    const art = p ? p.art.name : (WAHL.find(([k]) => k === state.abschluss) || [null, 'nicht gewählt'])[1];
+    const ort = `Bundesland: ${l ? l.name : 'nicht gewählt'}\nSchulart: ${art}\nVersion: ${VERSION}`;
+    const url = `https://github.com/Phiil09/abi-rechner/issues/new?title=${encodeURIComponent(`Fehler: ${l ? l.name : ''} ${art}`)}&body=${encodeURIComponent(`${ort}\n\nWas ist falsch?\n\nWas sollte stattdessen herauskommen?\n`)}`;
+    return `
+      <section class="card">
+        <h3>Fehler melden</h3>
+        <p class="hinweis">Rechnet die App an deiner Schule anders? Schreib es auf. Mitgeschickt werden nur Bundesland, Schulart und Version, keine Noten. Du brauchst ein GitHub-Konto, und dein Eintrag ist öffentlich sichtbar: Schreib keine Namen hinein.</p>
+        <a class="btn sekundaer breit" href="${esc(url)}" target="_blank" rel="noopener">Fehler auf GitHub melden</a>
+      </section>`;
+  }
+
   function viewEinstellungen() {
     if (archivAnsicht()) return viewEinstellungenArchiv();
     const e = state.einstellungen;
@@ -1483,7 +1517,10 @@
       <section class="card">
         <h3>Anzeige</h3>
         ${nm && !punkteSkala() ? '' : `<label class="schalter"><input type="checkbox" data-bind="zeigeNote" ${e.zeigeNote ? 'checked' : ''}> Note (1+ bis 6) klein neben den Punkten zeigen</label>`}
-        <label class="feld inline">Design
+        <div class="feld">Stil
+          <div class="stil-wahl" role="radiogroup" aria-label="Stil">${STILE.map(([k, name, von, bis, ecke]) => `<button type="button" class="stil-kachel" role="radio" aria-checked="${k === stilVon(e)}" data-action="stil" data-stil="${k}"><span class="stil-probe" style="--von:${von};--bis:${bis};border-radius:${ecke}" aria-hidden="true"></span>${name}</button>`).join('')}</div>
+        </div>
+        <label class="feld inline">Hell oder dunkel
           <select data-bind="theme">${[['auto', 'Wie System'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([k, l]) => `<option value="${k}" ${k === e.theme ? 'selected' : ''}>${l}</option>`).join('')}</select>
         </label>
       </section>
@@ -1495,6 +1532,8 @@
       </section>`}
 
       ${karteSchuljahre()}
+
+      ${karteFehler()}
 
       <section class="card">
         <h3>Daten</h3>
@@ -1766,6 +1805,7 @@
     const vorschlag = String(Math.min(klasseNr() + 1, Number(klassen[klassen.length - 1])));
     let hinweis = 'Im neuen Schuljahr startest du ohne Noten. Deine Fächer bleiben.';
     if (!notenModus()) hinweis = 'Deine Noten aus der 11. und 12. bleiben erhalten, weil sie für das Fachabi bzw. Abitur zählen.';
+    else if (behaeltNoten(vorschlag)) hinweis = 'Deine Halbjahresnoten bleiben erhalten, weil sie fürs Abitur zählen.';
     else if (istRS() && klasseNr() === 10) hinweis += ' Nach der 10. Klasse auf die FOS? Dann tipp auf „Aktuelles Schuljahr archivieren“ und wechsle danach den Abschluss.';
     return `
       <form method="dialog" class="dialog-inhalt" data-form="schuljahr">
@@ -1787,16 +1827,23 @@
       </form>`;
   }
 
+  // Zweites Jahr der Qualifikationsphase: die Noten des ersten zählen weiter fürs Abitur
+  const behaeltNoten = (klasse) => {
+    const p = Schulen.profil(state);
+    return !!(p && p.art.abitur && Number(klasse) === p.art.klassen[1] && Number(klasse) === Number(state.klasse) + 1);
+  };
+
   /** Aktiven Stand auf die neue Klasse umstellen (die Kopie liegt schon im Archiv). */
   function neuesSchuljahrSetzen(klasse, gruppe) {
     const k = String(klasse);
     if (notenModus()) {
       // Realschule, andere Schule: Fächer übernehmen, Noten, Zeugniswerte und Prüfungen leeren
       if (istRS()) state.gruppe = gruppe;
+      const oberstufe = behaeltNoten(k);
       const faecher = istRS() ? Realschule.klasseErgaenzen(state.faecher, state.gruppe, k) : Realschule.klasseUebernehmen(state.faecher, k);
-      const abKlasse = (jg) => Object.fromEntries(Object.entries(jg || {}).filter(([j, an]) => an && Number(j) >= Number(k)));
+      const abKlasse = (jg) => Object.fromEntries(Object.entries(jg || {}).filter(([j, an]) => an && Number(j) >= Number(k) - (oberstufe ? 1 : 0)));
       state.faecher = faecher.filter((f) => Realschule.unterrichtetIn(f, k)).map((f) => {
-        const neu = { ...f, jahrgaenge: abKlasse(f.jahrgaenge), noten: [], zeugnis: {} };
+        const neu = { ...f, jahrgaenge: abKlasse(f.jahrgaenge), noten: oberstufe ? f.noten || [] : [], zeugnis: oberstufe ? f.zeugnis || {} : {} };
         if (f.pruefung) neu.pruefung = { schriftlich: null, muendlich: null, praktisch: null };
         return neu;
       });
@@ -2167,14 +2214,18 @@
       if (!bestaetigt(btn)) return;
       const hatNoten = state.faecher.length > 0;
       if (hatNoten && !archivAnlegen(`Klasse ${state.klasse} · ${altesSchuljahr()}`, state)) { toast('Kein Platz fürs Archiv. Mach zuerst eine Sicherung.'); return; }
-      const theme = state.einstellungen.theme;
+      const { theme, stil } = state.einstellungen;
       state = neuerState();
-      state.einstellungen.theme = theme;
+      Object.assign(state.einstellungen, { theme, stil });
       uiZuruecksetzen('faecher');
       speichern();
       render();
     },
+    stil(btn) { aendern(() => { state.einstellungen.stil = btn.dataset.stil; }); },
+    'version-laden'() { location.reload(); },
     'abi-fach-neu'() { aendern(() => { Schulen.abiFachNeu(state); }); },
+    'abi-aus'(btn) { aendern(() => { Schulen.abiAus(state, Number(btn.dataset.i), Number(btn.dataset.h)); }); },
+    'abi-beste'() { aendern(() => { Schulen.abiBeste(state); }); },
     'faecher-neu-anlegen'(btn) {
       if (!bestaetigt(btn)) return;
       if (!notenModus() && !state.richtung) { toast('Wähle zuerst die Ausbildungsrichtung.'); return; }
@@ -2376,6 +2427,7 @@
     if (archivAnsicht() && bind !== 'zielhj') { toast(NUR_LESEN); render(); return; }
     const f = el.dataset.id ? fachById(el.dataset.id) : null;
     switch (bind) {
+      case 'sch-abijahr':
       case 'sch-uebertritt':
       case 'sch-abschluss':
       case 'sch-abi':
@@ -2553,6 +2605,12 @@
   render();
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* offline ist optional */ });
+    // Gab es schon einen Service Worker, dann bedeutet ein Wechsel: neue Version ist geladen.
+    const warSchonDa = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (warSchonDa) $('#neue-version').hidden = false; });
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      // Beim Zurückkehren in die App nach Updates sehen
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => { /* offline ist optional */ });
   }
 })();

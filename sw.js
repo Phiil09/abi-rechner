@@ -1,9 +1,9 @@
 // Offline-Cache. Antwortet sofort aus dem Cache und lädt im Hintergrund die neueste Version nach.
-const CACHE = 'fachabi-rechner-v15';
+const CACHE = 'fachabi-rechner-v17';
 const ASSETS = ['./', 'index.html', 'style.css', 'calc.js', 'presets.js', 'realschule.js', 'laender.js', 'regeln.js', 'schulen.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
