@@ -102,6 +102,7 @@ def schulart(s):
             "belegt": beleg(a.get("belegt")),
         } for i, a in enumerate(s.get("abschluesse") or []) if isinstance(a, dict)],
         "abitur": bool(s.get("abitur")),
+        **({"abiWerte": {"blockI": block(s["abiWerte"].get("blockI"))}} if s.get("abiWerte") else {}),
     }
 
 
