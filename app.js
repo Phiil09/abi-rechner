@@ -231,6 +231,13 @@
   const farbStil = (wert) => hStyle(Realschule.farbPunkte(wert, system().skala));
   const STUFE_NAME = Realschule.NOTENSTUFEN;
 
+  // Außerhalb Bayerns heißen die Leistungsnachweise anders. Eingabewerte (value="…") bleiben unverändert.
+  const BEGRIFFE = { Schulaufgaben: 'Klassenarbeiten', Schulaufgabe: 'Klassenarbeit', Stegreifaufgabe: 'Kurztest', 'Rechenschaftsablage (mündlich)': 'Mündliche Abfrage', ' (Realschule Bayern)': '' };
+  function landText(html) {
+    if (!state.land || state.land === 'BY') return html;
+    return html.replace(/value="[^"]*"|Schulaufgaben|Schulaufgabe|Stegreifaufgabe|Rechenschaftsablage \(mündlich\)| \(Realschule Bayern\)/g, (m) => BEGRIFFE[m] ?? m);
+  }
+
   function toast(text) {
     const t = $('#toast');
     t.textContent = text;
@@ -1827,7 +1834,7 @@
 
   function dialogOeffnen(html) {
     const d = $('#dialog');
-    d.innerHTML = html;
+    d.innerHTML = landText(html);
     if (!d.open) d.showModal();
   }
   function dialogSchliessen() {
@@ -1850,7 +1857,7 @@
     else if (ui.tab === 'einstellungen') { html = viewEinstellungen(); titel = 'Einstellungen'; }
     else html = viewFaecher();
     if (archivAnsicht()) html = archivBalken() + nurLesen(html);
-    $('#main').innerHTML = html;
+    $('#main').innerHTML = landText(html);
     $('#titel').textContent = titel;
     $('#titel').style.borderLeftColor = fachFarbe || 'transparent';
     $('#titel').classList.toggle('mit-farbe', !!fachFarbe);
