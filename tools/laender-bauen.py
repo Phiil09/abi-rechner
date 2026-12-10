@@ -128,7 +128,8 @@ def land(code, name, standard, daten):
             },
         },
         "schularten": [a for a in arten if a["id"] != "grundschule"],
-        "abitur": {"blockI": block(abi.get("blockI")), "blockII": block(abi.get("blockII")), "text": text(abi.get("text")), "belegt": beleg(abi.get("belegt"))},
+        "abitur": {"varianten": [{"name": text(v.get("name"), 80), "ab": zahl(v.get("ab")), "bis": zahl(v.get("bis")), "blockI": block(v.get("blockI")), "blockII": block(v.get("blockII"))} for v in abi.get("varianten") or []],
+                   "blockI": block(abi.get("blockI")), "blockII": block(abi.get("blockII")), "text": text(abi.get("text")), "belegt": beleg(abi.get("belegt"))},
         "quellen": [{"titel": text(q.get("titel"), 160), "url": url(q.get("url")), "stand": text(q.get("stand"), 60), "belegt": beleg(q.get("belegt"))} for q in daten.get("quellen") or [] if isinstance(q, dict) and text(q.get("titel"), 160) and not NOTIZ.search(f"{q.get('titel')} {q.get('stand')}")],
     }
 
